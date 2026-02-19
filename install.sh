@@ -60,9 +60,23 @@ else
     echo -e "${YELLOW}!${NC} Player profile already exists, skipping"
 fi
 
-# Make the devgame script executable
+# Make the devgame script and helper scripts executable
 chmod +x "$DEVGAME_HOME/devgame.sh"
-echo -e "${GREEN}✓${NC} Made devgame.sh executable"
+chmod +x "$DEVGAME_HOME/scripts/"*.sh 2>/dev/null || true
+echo -e "${GREEN}✓${NC} Made scripts executable"
+
+# Check optional tools
+if command -v newman &> /dev/null; then
+    echo -e "${GREEN}✓${NC} Newman (Postman CLI) found"
+else
+    echo -e "${YELLOW}!${NC} Newman not found (optional). Install for automated API testing: npm install -g newman"
+fi
+
+if command -v python3 &> /dev/null; then
+    echo -e "${GREEN}✓${NC} Python3 found (used by helper scripts)"
+else
+    echo -e "${RED}!${NC} Python3 not found — helper scripts require it"
+fi
 
 # Add shell integration
 SHELL_LINE='# DevGame - Developer Training Simulation
@@ -99,6 +113,6 @@ echo ""
 echo "  2. Create your first project:"
 echo "     devgame init <project-name>"
 echo ""
-echo "  3. Start talking to Steve (your Product Owner):"
+echo "  3. Start talking to Per-Olof (your Product Owner):"
 echo "     devgame po <project-name>"
 echo ""

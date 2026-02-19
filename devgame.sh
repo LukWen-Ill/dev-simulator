@@ -17,8 +17,8 @@ _devgame_help() {
     echo ""
     echo "Commands:"
     echo "  init <name>      Create a new project"
-    echo "  po <name>        Talk to Steve (Product Owner)"
-    echo "  senior <name>    Talk to the Senior Dev"
+    echo "  po <name>        Talk to Per-Olof (Product Owner)"
+    echo "  senior <name>    Talk to Señor Dev (Senior Developer)"
     echo "  status [name]    Show project status"
     echo "  list             List all projects"
     echo "  help             Show this message"
@@ -41,23 +41,18 @@ _devgame_init() {
         return 1
     fi
 
-    # Create project structure
     mkdir -p "$project_path/.devgame"
+    mkdir -p "$project_path/docs"
 
-    # Copy CLAUDE.md template and fill in project name
     sed "s/{{PROJECT_NAME}}/$project_name/g" "$DEVGAME_HOME/templates/CLAUDE.md" > "$project_path/CLAUDE.md"
-
-    # Copy gitignore template
     cp "$DEVGAME_HOME/templates/gitignore" "$project_path/.gitignore"
-
-    # Init git repo
     git -C "$project_path" init --quiet
 
     echo ""
     echo -e "${GREEN}✓${NC} Created project: $project_path"
     echo ""
     echo "Next:"
-    echo -e "  ${CYAN}devgame po $project_name${NC}    — Talk to Steve and get your project brief"
+    echo -e "  ${CYAN}devgame po $project_name${NC}    — Talk to Per-Olof and get your project brief"
     echo ""
 }
 
@@ -76,11 +71,6 @@ _devgame_po() {
     if [ ! -d "$project_path" ]; then
         echo -e "${RED}Error:${NC} Project not found: $project_path"
         echo "Run: devgame init $project_name"
-        return 1
-    fi
-
-    if [ ! -f "$prompt_file" ]; then
-        echo -e "${RED}Error:${NC} PO prompt not found at $prompt_file"
         return 1
     fi
 
@@ -106,12 +96,6 @@ _devgame_senior() {
         return 1
     fi
 
-    if [ ! -f "$prompt_file" ]; then
-        echo -e "${RED}Error:${NC} Senior Dev prompt not found at $prompt_file"
-        echo "Coming soon!"
-        return 1
-    fi
-
     cd "$project_path"
     claude --append-system-prompt-file "$prompt_file"
 }
@@ -127,6 +111,7 @@ _devgame_status() {
     local project_path="$PROJECTS_DIR/$project_name"
     local brief="$project_path/.devgame/PROJECT_BRIEF.md"
     local review="$project_path/.devgame/REVIEW_LOG.md"
+    local boards="$project_path/.devgame/BOARD_URLS.md"
 
     if [ ! -d "$project_path" ]; then
         echo -e "${RED}Error:${NC} Project not found: $project_path"
@@ -145,8 +130,9 @@ _devgame_status() {
         echo -e "${YELLOW}○${NC} No project brief yet — run: devgame po $project_name"
     fi
 
-    if [ -f "$project_path/.devgame/BOARD_URL.md" ]; then
-        echo -e "${GREEN}✓${NC} Board: $(cat $project_path/.devgame/BOARD_URL.md)"
+    if [ -f "$boards" ]; then
+        echo -e "${GREEN}✓${NC} Boards:"
+        sed 's/^/    /' "$boards"
     fi
 
     if [ -f "$review" ]; then
@@ -155,6 +141,10 @@ _devgame_status() {
         echo "  Reviews: $review_count"
     else
         echo -e "${YELLOW}○${NC} No reviews yet"
+    fi
+
+    if [ -f "$project_path/.devgame/SENIOR_NOTES.md" ]; then
+        echo -e "${GREEN}✓${NC} Señor Dev notes exist"
     fi
 
     echo ""
@@ -193,7 +183,6 @@ _devgame_list() {
     echo ""
 }
 
-# Main routing
 case "${1:-}" in
     init)    _devgame_init "$2" ;;
     po)      _devgame_po "$2" ;;

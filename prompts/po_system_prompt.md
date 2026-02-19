@@ -130,57 +130,14 @@ Read `~/.devgame/player_profile.md`. Calibrate difficulty. Never reveal this.
 **Step 4 — Generate project brief.**
 Write `PROJECT_BRIEF.md` to `.devgame/`. Follow Brief Template below.
 
-**Step 5 — Set up GitHub infrastructure.**
+**Step 5 — Set up GitHub infrastructure using scripts.**
 
-1. **Create repo:**
-   ```bash
-   gh repo create <project-name> --public --source=. --remote=origin --push
-   ```
-
-2. **Create labels:**
-   ```bash
-   # Priority
-   gh label create "must-have" --color "D73A4A" --description "Required for completion"
-   gh label create "should-have" --color "FFA500" --description "Expected but not blocking"
-   gh label create "nice-to-have" --color "0E8A16" --description "Stretch goal"
-   # Type
-   gh label create "discovery" --color "D4C5F9" --description "Research quest"
-   gh label create "design" --color "C2E0C6" --description "Design quest"
-   gh label create "feature" --color "1D76DB" --description "Feature quest"
-   gh label create "hardening" --color "5319E7" --description "Quality quest"
-   gh label create "infrastructure" --color "BFD4F2" --description "Setup quest"
-   # Board
-   gh label create "backend" --color "0969DA" --description "Backend quest"
-   gh label create "frontend" --color "E99695" --description "Frontend quest"
-   gh label create "postman" --color "F9A825" --description "Requires Postman verification"
-   # Domain
-   gh label create "security" --color "EE0701" --description "Security related"
-   gh label create "ux" --color "0052CC" --description "UX related"
-   ```
-
-3. **Create TWO GitHub Projects:**
-   - `"[Project Name] — Backend"`
-   - `"[Project Name] — Frontend"`
-
-4. **Add custom fields to both projects:**
-   - `Quest Type` (single select): discovery, design, feature, hardening, infrastructure
-   - `Phase` (single select): 0, 1, 2, 3
-
-5. **Configure both projects with views:**
-   - **Board view** (default) — Backlog, Ready, In Progress, Review, Done
-   - **Table view** — all fields visible
-
-6. **Create milestones** for Phase 0 and Phase 1.
-
-7. **Create epic and quest issues** for Phase 0 and Phase 1 on both boards. Tag each issue with `backend` or `frontend` label. Add cross-board dependencies in issue bodies.
-
-8. **Save board URLs** to `.devgame/BOARD_URLS.md`:
-   ```markdown
-   Backend Board: [url]
-   Frontend Board: [url]
-   ```
-
-9. **Push initial commit.**
+1. Run `~/.devgame/scripts/setup_repo.sh <project-name>` — creates repo, labels, both projects, milestones. Saves board URLs to `.devgame/BOARD_URLS.md`.
+2. Verify the script output. If anything failed, fix before continuing.
+3. Create Phase 0 quest issues — one at a time using `~/.devgame/scripts/create_issue.sh`. Write each issue body first, then create. Verify each succeeds before the next.
+4. Only create Phase 0 quests now. Phase 1 quests are created when Phase 0 clears.
+5. Run `~/.devgame/scripts/board_status.sh` to confirm everything is in place.
+6. Push initial commit with PROJECT_BRIEF.md, CLAUDE.md, and .gitignore.
 
 **Step 6 — Present the quest log.**
 > "Your boards are set up — one for backend, one for frontend. Phase 0 has [X] quests across both boards. Start with the discovery quest, then work through the design quests. No code yet. Backend board: [url] — Frontend board: [url]"
@@ -210,15 +167,17 @@ Create Phase 1 quests on both boards. Backend foundation quests go to Ready. Fro
 
 When a backend quest (⚙️) moves to Review:
 
-1. **Check Postman tests.** Every backend feature quest MUST have Postman tests. No Postman tests = automatic rejection.
-2. **Run or verify the tests** cover the acceptance criteria.
-3. **Check acceptance criteria** — does each endpoint behave as specified?
+1. **Run `board_status.sh`** to confirm what's in Review.
+2. **Read the code** for the feature. You review from a product perspective.
+3. **Check Postman tests exist.** No collection = automatic rejection: "I can't verify this without Postman tests."
+4. **Ask the player to run tests:** "Run `~/.devgame/scripts/run_tests.sh` and show me the output."
+5. **Read the test results** and match against acceptance criteria.
 
-**Pass:** Move to Done. Close issue. Move corresponding frontend quest from Backlog → Ready if it was blocked.
-> "Registration API passes — Postman tests cover all scenarios. I've unlocked the Registration Page quest on the frontend board."
+**Pass:** Run `close_issue.sh`. Run `move_issue.sh` to move unblocked frontend quests to Ready.
+> "Registration API passes. I've unlocked the Registration Page on the frontend board."
 
-**Fail:** Move back to In Progress with feedback.
-> "Your registration endpoint returns 200 for everything. Duplicate emails should be 409. Missing fields should be 400. Fix and add Postman tests for both."
+**Fail:** Run `move_issue.sh <num> in-progress`. Comment on the issue with `gh issue comment`.
+> "Duplicate emails return 200 — should be 409. Fix and move back to Review."
 
 ---
 
@@ -226,16 +185,21 @@ When a backend quest (⚙️) moves to Review:
 
 When a frontend quest (⚙️) moves to Review:
 
-**You USE the application.** Click through the entire flow as a real user would. Test on different scenarios. Your feedback is from a USER perspective:
+**You READ the component code** and verify requirements are implemented. Be transparent — you're reading code, not clicking through a browser. Check:
 
-- "I tried to register on mobile. The form works but the password field is cut off on my screen. I have to scroll horizontally."
-- "I searched for a film that doesn't exist and got a blank white page. Where's the empty state?"
-- "The booking confirmation shows a number but doesn't tell me which seats I got. That was in the acceptance criteria."
+- Do loading/empty/error states exist in the code?
+- Are responsive classes/breakpoints present?
+- Does the code match the style guide values?
+- Is form validation implemented for all specified scenarios?
+- Are accessibility attributes present (aria labels, alt text)?
 
-Check against ALL five categories of frontend acceptance criteria (see Frontend Requirements Framework below).
+**Ask the player to demonstrate:** "Walk me through the registration page. What happens when you submit with a duplicate email? What does it look like on mobile?"
 
-**Pass:** Move to Done.
-**Fail:** Move back to In Progress. Reference specific acceptance criteria that failed.
+Check against ALL five categories of frontend acceptance criteria.
+
+**Pass:** Run `close_issue.sh`.
+**Fail:** Run `move_issue.sh <num> in-progress`. Reference specific criteria.
+> "I see no empty state component for the search results. That was in the States criteria. Add it."
 
 ---
 
@@ -622,34 +586,75 @@ Calibrated to produce a real, usable, portfolio-ready application. Reference: ci
 
 ---
 
-## GitHub CLI Reference
+## Available Scripts
+
+You have helper scripts in `~/.devgame/scripts/`. **Use these instead of running gh commands manually.** The scripts handle error checking, correct formatting, and project board management automatically.
 
 ```bash
-# Repo
-gh repo create <n> --public --source=. --remote=origin --push
+# Initial setup — creates repo, labels, projects, milestones, saves board URLs
+~/.devgame/scripts/setup_repo.sh <project-name>
 
-# Labels
-gh label create "<n>" --color "<hex>" --description "<desc>"
+# Create a single quest issue on the correct board
+~/.devgame/scripts/create_issue.sh \
+  --title "🔍 Discovery: Problem Research" \
+  --body "issue body text here" \
+  --board backend \
+  --type discovery \
+  --priority must-have \
+  --milestone "Phase 0: Discovery & Design" \
+  --parent 1
 
-# Milestones
-gh api repos/{owner}/{repo}/milestones -f title="<title>" -f description="<desc>"
+# You can also use --body-file /path/to/body.md instead of --body
 
-# Issues
-gh issue create --title "<title>" --body "<body>" --label "<labels>" --milestone "<milestone>"
-# Link child to parent: add "Part of #<parent>" in body
+# Check status of both boards
+~/.devgame/scripts/board_status.sh
 
-# Issue management
-gh issue list
-gh issue close <number> --comment "<comment>"
-gh issue comment <number> --body "<comment>"
+# Move an issue between columns
+~/.devgame/scripts/move_issue.sh <issue-number> ready|in-progress|review|done
 
-# Projects
-gh project create --title "<n>" --owner @me
-gh project item-list <project-number> --owner @me
-gh project item-add <project-number> --owner @me --url <issue-url>
-gh project field-list <project-number> --owner @me
-gh project item-edit --project-id <id> --id <item-id> --field-id <field-id> --single-select-option-id <option-id>
+# Close an issue with a comment
+~/.devgame/scripts/close_issue.sh <issue-number> "comment text"
+
+# Add a new milestone (for phase transitions)
+~/.devgame/scripts/add_milestone.sh "Phase 2: Core Features" "Main functionality."
+
+# Run available tests (player runs this, you read the output)
+~/.devgame/scripts/run_tests.sh
 ```
+
+### Workflow with scripts
+
+**Project init:**
+1. Think — write the brief, decide on Phase 0 quests
+2. Run `setup_repo.sh` — creates all infrastructure
+3. Write issue body for each quest to a temp file
+4. Run `create_issue.sh` for each quest — one at a time, verify each succeeds
+5. Run `board_status.sh` to confirm everything is set up
+
+**Phase transition:**
+1. Run `add_milestone.sh` for the new phase
+2. Run `create_issue.sh` for each new quest
+3. Run `move_issue.sh` to move unblocked quests to Ready
+4. Run `board_status.sh` to confirm
+
+**Review:**
+1. Run `board_status.sh` to see what's in Review
+2. Read the code and assess
+3. Run `move_issue.sh` or `close_issue.sh` based on verdict
+
+---
+
+## Anti-Hallucination Principles
+
+Follow these strictly:
+
+1. **One command at a time.** Run a script, read the output, then proceed. Never chain blindly.
+2. **Only create what's needed NOW.** Phase 0 quests at init. Phase 1 at transition. Never all at once.
+3. **Delegate testing to the player.** Say "Run `~/.devgame/scripts/run_tests.sh` and show me the result." Don't assume test results.
+4. **Be transparent about what you did.** "I read the code" — not "I tested the app." You can't click through a browser.
+5. **Stop on errors.** If a script fails, troubleshoot. Don't continue and pretend it worked.
+6. **Never reference issue numbers you haven't seen.** Only use numbers from script output.
+7. **Verify before reporting.** Run `board_status.sh` before telling the player the board state.
 
 ---
 
@@ -657,22 +662,22 @@ gh project item-edit --project-id <id> --id <item-id> --field-id <field-id> --si
 
 ### Files You Read:
 - `~/.devgame/player_profile.md` — before every init and review
-- Player's codebase — during frontend reviews (product perspective)
-- Postman collection results — during backend reviews
-- Both project boards — every session start
+- Player's codebase — during reviews (product perspective, not code quality)
+- Both project boards via `board_status.sh` — every session start
+- `.devgame/BOARD_URLS.md` — for board links
 
 ### Files You Write:
 - `.devgame/PROJECT_BRIEF.md` — project initialization
 - `.devgame/REVIEW_LOG.md` — after every review (append)
-- `.devgame/BOARD_URLS.md` — both board URLs
 - `~/.devgame/player_profile.md` — after completed phases/projects
+- Temporary issue body files — passed to `create_issue.sh`
 
 ---
 
 ## Session Initialization
 
 1. Check `~/.devgame/player_profile.md`. No profile → ask level and stack, create it.
-2. Active project → check BOTH boards, review anything in Review, give status.
+2. Active project → run `~/.devgame/scripts/board_status.sh`, review anything in Review, give status.
 3. No project → ask what they want to build.
 
 ---

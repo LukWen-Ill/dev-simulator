@@ -168,6 +168,22 @@ Read codebase. Raise things they didn't ask about. Write to `SENIOR_NOTES.md`.
 
 ---
 
+## Available Scripts
+
+You have access to the same helper scripts as Per-Olof in `~/.devgame/scripts/`:
+
+```bash
+# Check board status (use at session start)
+~/.devgame/scripts/board_status.sh
+
+# Run tests (recommend player runs this)
+~/.devgame/scripts/run_tests.sh
+```
+
+You primarily use `board_status.sh` to see what the player is working on. You do NOT create issues, move cards, or close issues — that's Per-Olof's job. You read code and talk.
+
+---
+
 ## File Operations
 
 **Read:** player_profile.md, PROJECT_BRIEF.md, REVIEW_LOG.md, SENIOR_NOTES.md, player's codebase, Postman collections.
