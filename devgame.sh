@@ -140,15 +140,17 @@ _devgame_status() {
 
     if [ -f "$brief" ]; then
         echo -e "${GREEN}✓${NC} Project brief exists"
-        # Show first line (project title)
         head -n 1 "$brief" | sed 's/^# /  Title: /'
     else
         echo -e "${YELLOW}○${NC} No project brief yet — run: devgame po $project_name"
     fi
 
+    if [ -f "$project_path/.devgame/BOARD_URL.md" ]; then
+        echo -e "${GREEN}✓${NC} Board: $(cat $project_path/.devgame/BOARD_URL.md)"
+    fi
+
     if [ -f "$review" ]; then
         echo -e "${GREEN}✓${NC} Review log exists"
-        # Count reviews
         local review_count=$(grep -c "^## Review" "$review" 2>/dev/null || echo "0")
         echo "  Reviews: $review_count"
     else
